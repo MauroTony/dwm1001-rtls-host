@@ -8,6 +8,9 @@
 # ----------------------------------------------------------------------------
 CONFIG_IDF_TARGET="esp32"
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# A placa da bancada tem flash Boya; sem isto o IDF usa o driver genérico e
+# avisa no boot. Custa um pouco de IRAM e não atrapalha outras flashes.
+CONFIG_SPI_FLASH_SUPPORT_BOYA_CHIP=y
 
 # ----------------------------------------------------------------------------
 # C++
