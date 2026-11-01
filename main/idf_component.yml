@@ -1,0 +1,8 @@
+## Manifesto do IDF Component Manager.
+##
+## Sem dependências externas: MQTT, Wi-Fi, NVS e console vêm no próprio
+## IDF v6.0. A restrição de versão faz um IDF antigo falhar cedo, com
+## mensagem clara.
+dependencies:
+  idf:
+    version: ">=6.0"

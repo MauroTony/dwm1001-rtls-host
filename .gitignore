@@ -1,0 +1,14 @@
+# Build do ESP-IDF
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+
+# Capturas e medições de bancada
+captures/
+
+# Editores e Python
+.vscode/
+.idea/
+__pycache__/
+*.pyc

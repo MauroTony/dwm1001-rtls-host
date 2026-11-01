@@ -1,0 +1,45 @@
+# sdkconfig.defaults: fonte das opções de Kconfig do projeto.
+#
+# O sdkconfig gerado pelo idf.py não é versionado: ele sai destes defaults
+# mais os do target. Mudou uma opção? Ponha aqui e rode idf.py fullclean.
+
+# ----------------------------------------------------------------------------
+# Alvo: ESP32 clássico (ESP32-DevKitC V4, módulo WROOM-32E, 4 MB de flash)
+# ----------------------------------------------------------------------------
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# ----------------------------------------------------------------------------
+# C++
+# ----------------------------------------------------------------------------
+# O IDF v6.0 compila C++ com -std=gnu++26 (fixo em tools/cmake/build.cmake).
+# Sem exceções: os erros propagam por std::expected.
+CONFIG_COMPILER_CXX_EXCEPTIONS=n
+# Sem RTTI: o polimorfismo do HAL é em tempo de compilação (CRTP).
+CONFIG_COMPILER_CXX_RTTI=n
+
+# -O2 desde já, para tamanho e temporização iguais aos de uso real.
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# ----------------------------------------------------------------------------
+# FreeRTOS
+# ----------------------------------------------------------------------------
+# Tick de 1 ms: atrasos e timeouts finos (intervalo entre transações SPI,
+# polling do meta-header).
+CONFIG_FREERTOS_HZ=1000
+
+# Dois núcleos: rede no núcleo 0, leitura do gateway no núcleo 1.
+# CONFIG_FREERTOS_UNICORE is not set
+
+# ----------------------------------------------------------------------------
+# Watchdogs (valores de desenvolvimento; o H6 ajusta)
+# ----------------------------------------------------------------------------
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=10
+
+# ----------------------------------------------------------------------------
+# Console
+# ----------------------------------------------------------------------------
+# A DevKitC V4 liga a UART0 a um conversor USB (CP2102 ou CH340): é a porta
+# do idf.py monitor.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
