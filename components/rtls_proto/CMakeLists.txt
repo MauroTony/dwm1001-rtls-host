@@ -1,6 +1,6 @@
 # rtls_proto: codec puro do protocolo SPI com o gateway (sem IDF no caminho
-# de cálculo). H0: constantes e formato do registro (header). O codec entra
-# no H2.
+# de cálculo): requests, envelope, INFO, páginas com CRC.
 idf_component_register(
+    SRCS "src/codec.cpp"
     INCLUDE_DIRS "include"
 )
