@@ -214,8 +214,8 @@ flowchart LR
   `rtls_proto` com as constantes do protocolo; os demais entram nas etapas
   deles.
 - **Aceite:** build sem warnings; boot na placa.
-- **Situação (01/11/2026):** feito; build sem warnings (TH0.1). Falta ver o
-  boot numa DevKitC (TH0.2).
+- **Situação (01/11/2026):** feito; build sem warnings (TH0.1) e boot na
+  placa da bancada, um ESP32-D0WDQ6 rev v1.0 (TH0.2).
 
 ### H1 — HAL · ~3 dias
 
@@ -224,6 +224,10 @@ flowchart LR
 - **Aceite:** no analisador lógico, modo 0 correto a 1 e a 8 MHz, um pulso de
   CS por transação; DRDY contado; o reset reinicia o gateway (log de boot
   dele).
+- **Situação (01/11/2026):** `SpiMaster`, `Drdy` e `GatewayReset` feitos e
+  testados na placa sem fios, por *loopback* interno na matriz de GPIO
+  (TH1.1–TH1.7, [03 §5](03-bancada.md#5-h1--hal)). Falta a parte com o
+  gateway e o analisador (TH1.8–TH1.10).
 
 ### H2 — Codec do protocolo (puro) · ~3 dias, em paralelo ao H1
 
@@ -232,6 +236,9 @@ flowchart LR
 - **Aceite:** testes Unity na placa com os **mesmos vetores do T6.0** do
   gateway (CRC de `"123456789"` = `0x29B1`; 20 tags em 3 páginas; tabela
   vazia; status 1 e 2).
+- **Situação (01/11/2026):** feito. Codec em `rtls_proto`; 8 testes Unity
+  (TH2.1–TH2.8) aprovados no ESP32, com os vetores do T6.0 e páginas geradas
+  em Python (`tools/gen_proto_vectors.py`).
 
 ### H3 — Enlace + `RTLS_INFO_GET` · ~3 dias
 
@@ -286,10 +293,11 @@ flowchart LR
 | ID | Etapa | Caso | Esperado |
 |----|-------|------|----------|
 | TH0.1 | H0 | build `esp32` | sem warnings |
-| TH1.1 | H1 | analisador no SCK/CS/MOSI/MISO | modo 0, um pulso de CS por transação, 1 e 8 MHz |
-| TH1.2 | H1 | DRDY com o gateway em `SIM_TAGS` | uma interrupção por snapshot |
-| TH1.3 | H1 | pulso no nRESET | gateway reinicia |
-| TH2.1 | H2 | Unity: vetores do T6.0 | todos batem |
+| TH1.1–TH1.7 | H1 | sem fios: *loopback* SPI a 1 e 8 MHz, pulsos de CS, intervalo, preenchimento, erros, DRDY e nRESET pela matriz de GPIO | ver [03 §5](03-bancada.md#5-h1--hal) |
+| TH1.8 | H1 | analisador no SCK/CS/MOSI/MISO | modo 0, um pulso de CS por transação, 1 e 8 MHz |
+| TH1.9 | H1 | DRDY com o gateway em `SIM_TAGS` | uma interrupção por snapshot |
+| TH1.10 | H1 | pulso no nRESET | gateway reinicia |
+| TH2.1–TH2.8 | H2 | Unity: CRC, requests, meta-header, INFO, páginas, erros (detalhe em [03 §4](03-bancada.md#4-h2--codec-do-protocolo)) | todos batem |
 | TH3.1 | H3 | `INFO` no gateway real | 0.6.0, `0x0001`, 16 |
 | TH3.2 | H3 | transação abortada + 3 × NOP | volta ao normal |
 | TH4.1 | H4 | `SIM_TAGS=20` | 3 páginas, mesmo `snapshot` |

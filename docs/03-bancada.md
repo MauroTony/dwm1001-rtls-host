@@ -39,9 +39,119 @@ python -m serial.tools.list_ports -v
 > A porta do J-Link da DWM1001-DEV também aparece na lista ("JLink CDC UART
 > Port"). Não grave o ESP32 nela.
 
+### 2.1 A placa da bancada: BOOT na mão, reset com DTR + RTS
+
+A DevKit da bancada (conversor WCH CH9102, `VID:PID 1A86:55D4`, COM14 em
+01/11/2026) não tem o GPIO0 ligado ao conversor USB, e o EN só desce com DTR
+e RTS juntos. Os testes com cada combinação deram:
+
+| Sequência no PC | Efeito na placa |
+|-----------------|-----------------|
+| só RTS (o `hard reset` do esptool) | nada |
+| só DTR | nada |
+| DTR + RTS juntos | reinicia (EN), mas **não é confiável logo depois de gravar** |
+| qualquer sequência para o modo de download | sobe o app normal: o GPIO0 não é controlável |
+
+Consequências:
+
+| Para | Faça |
+|------|------|
+| **gravar** | segure o **BOOT** enquanto aparece `Connecting...`; solte quando começar a gravar. Se cair com `Serial data stream stopped`, grave a 230400 bps (`idf.py -p COM14 -b 230400 flash`) |
+| **depois de gravar** | a placa fica no modo de download: abra o console sem reset e aperte **EN** (ou reconecte o USB) |
+| **ver o console** | `python tools/console.py -p COM14 --reset none` e aperte EN; com a placa já rodando, o `--reset both` costuma reiniciar sozinho |
+
+Com uma DevKitC original (circuito de auto-gravação completo), nada disso é
+necessário: o `idf.py flash monitor` resolve tudo.
+
+### 2.2 `tools/console.py`
+
+```powershell
+python tools/console.py -p COM14                          # reinicia e mostra 5 s
+python tools/console.py -p COM14 --until "Tests" -s 60    # espera o resumo do Unity
+python tools/console.py -p COM14 --reset none -s 30       # só escuta
+```
+
+| Opção | O que faz |
+|-------|-----------|
+| `--reset both` (padrão) / `rts` / `none` | como reiniciar: DTR + RTS (esta placa), só RTS (circuito padrão) ou não reiniciar |
+| `--until TEXTO` | termina ao ver o texto |
+| código de saída | com o resumo do Unity: 0 sem falhas, 1 com falhas; 2 se o `--until` não apareceu |
+
 ## 3. H0 — Ambiente e estrutura
 
 | ID | Passo | Esperado |
 |----|-------|----------|
 | TH0.1 | `idf.py build` | termina sem nenhuma linha `warning:` dos arquivos do projeto |
 | TH0.2 | gravar e abrir o monitor; apertar EN (reset) | linhas `RTLS host v0.1.0 ...`, chip, protocolo v1 e pinagem (ver [02 §2](02-arquitetura.md#2-boot)) |
+
+Resultado (01/11/2026, ESP32-D0WDQ6 rev v1.0): TH0.1 e TH0.2 aprovados.
+
+## 4. H2 — Codec do protocolo
+
+Os testes Unity do codec ficam num app próprio, `test/proto`, que roda no
+ESP32 e imprime o resumo `N Tests M Failures K Ignored`.
+
+```powershell
+cd test\proto
+idf.py build
+idf.py -p COM14 flash          # segure BOOT em "Connecting..." (§2.1)
+cd ..\..
+python tools/console.py -p COM14 --reset none --until "Tests" -s 120   # e aperte EN
+```
+
+| ID | Caso | Esperado |
+|----|------|----------|
+| TH2.1 | CRC-16/CCITT-FALSE de `"123456789"` (vetor do T6.0) e de vazio | `0x29B1` e `0xFFFF` |
+| TH2.2 | requests `INFO`, `TAGS(p)`, `DRDY_CFG(e)`; buffer pequeno | bytes certos; `kBufferTooSmall` |
+| TH2.3 | meta-header: `00 00`, `FF FF`, `245 1`, combinações impossíveis | pendente, pendente, pronto, inválido |
+| TH2.4 | `INFO` do vetor do T6.0 | firmware 0.6.1, ID `0x0001`, 16 tags, 3 ativas, 100 ms, 9 por página |
+| TH2.5 | página 2 de 3 com 2 registros (vetor gerado em Python) | cabeçalho e registros iguais ao padrão do T6.0 |
+| TH2.6 | tabela vazia | 1 página, 0 registros |
+| TH2.7 | página com bit trocado, truncada, `count` incoerente, tipo errado, `page ≥ n_pages` | `kBadCrc`, `kTruncated`, `kBadLength`, `kUnexpectedType`, `kBadPage` |
+| TH2.8 | envelope com status 0–3, status estranho, `0x00` do SPIS, ACK com dados | OK, `kRejected*`, `kBadStatus`, `kBadEnvelope`, `kBadLength` |
+
+Os vetores de página saem de um script Python independente (`struct` +
+`binascii.crc_hqx` com semente `0xFFFF`), para não testar o codec contra ele
+mesmo: `python tools/gen_proto_vectors.py`.
+
+Resultado (01/11/2026, ESP32-D0WDQ6 rev v1.0): `8 Tests 0 Failures 0
+Ignored`, TH2.1 a TH2.8 aprovados.
+
+## 5. H1 — HAL
+
+Duas partes: testes na placa **sem fios externos**, pela matriz de GPIO do
+ESP32, e testes com o gateway e o analisador lógico, quando os fios
+estiverem ligados.
+
+```powershell
+cd test\hal
+idf.py build
+idf.py -p COM14 flash          # segure BOOT em "Connecting..." (§2.1)
+cd ..\..
+python tools/console.py -p COM14 --reset none --until "Tests" -s 120   # e aperte EN
+```
+
+| ID | Caso (sem fios) | Esperado |
+|----|-----------------|----------|
+| TH1.1 | *loopback* interno (o MISO lê o MOSI), 245 B a 1 MHz | recebido = enviado |
+| TH1.2 | o mesmo a 8 MHz | recebido = enviado |
+| TH1.3 | 10 transações de 16 B; bordas do CS por interrupção | 20 bordas alternadas (1 pulso por transação), intervalo ≥ 95 µs, pulso ≥ 128 µs |
+| TH1.4 | `tx` de 3 B e `rx` de 10 B | os 7 bytes que faltam saem como `0xFF` |
+| TH1.5 | transação de 257 B; uso sem `init` | `kTooLong`; `kNotInitialized` |
+| TH1.6 | o teste aciona o próprio pino do DRDY | `wait` acorda na subida, dá timeout em baixo; uma borda contada por subida |
+| TH1.7 | `pulse(2)` no nRESET, bordas por interrupção | um pulso baixo de 2 a 4 ms; volta ao nível alto |
+
+| ID | Caso (com o gateway) | Esperado |
+|----|----------------------|----------|
+| TH1.8 | analisador no SCK, CSn, MOSI e MISO | modo 0, um pulso de CS por transação, 1 e 8 MHz |
+| TH1.9 | DRDY com o gateway em `SIM_TAGS` | uma interrupção por snapshot |
+| TH1.10 | `pulse()` no nRESET | o gateway reinicia (log de boot dele) |
+
+Resultado sem fios (01/11/2026): `7 Tests 0 Failures 0 Ignored`. Medidas do
+TH1.3 e do TH1.7:
+
+| Medida | Valor |
+|--------|-------|
+| menor intervalo entre transações | 105 µs (configurado: 100 µs) |
+| pulso de CS para 16 B a 1 MHz | 162 µs: 128 µs de dados + ~34 µs do driver e das folgas do CS |
+| pulso do nRESET | 2,9 ms (pedido: 2 ms + 1 tick) |
