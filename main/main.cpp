@@ -3,7 +3,9 @@
 // H0: log de boot com versões (firmware, IDF, protocolo), chip e pinagem.
 // H1: inicializa o HAL (SPI mestre, DRDY, nRESET).
 // H3: pede o RTLS_INFO_GET ao gateway até ele responder e confere a versão do
-// protocolo. A leitura da tabela entra no H4.
+// protocolo.
+// H4: entrega o enlace à task leitora (reader_task.cpp), que lê a tabela a
+// cada snapshot.
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
@@ -15,6 +17,7 @@
 #include "freertos/task.h"
 #pragma GCC diagnostic pop
 
+#include "reader_task.hpp"
 #include "rtls_hal/drdy.hpp"
 #include "rtls_hal/gateway_reset.hpp"
 #include "rtls_hal/pins.hpp"
@@ -33,7 +36,7 @@ constexpr uint32_t kInfoRetryMs = 5000;
 rtls::hal::SpiMaster spi;
 rtls::hal::Drdy drdy;
 rtls::hal::GatewayReset gateway_reset;
-rtls::link::Link<rtls::hal::SpiMaster> gateway_link(spi);
+app::GatewayLink gateway_link(spi);
 
 void log_boot()
 {
@@ -117,8 +120,10 @@ extern "C" void app_main(void)
     // Novas tentativas e recuperações > 0 aqui mostram que o host tirou o
     // gateway de um passo errado (TH3.2).
     const auto &st = gateway_link.stats();
-    ESP_LOGI(kTag, "enlace pronto (polling maximo %u, novas tentativas %u, recuperacoes %u); a "
-                   "leitura da tabela entra no H4",
+    ESP_LOGI(kTag, "enlace pronto (polling maximo %u, novas tentativas %u, recuperacoes %u)",
              static_cast<unsigned>(st.max_polls), static_cast<unsigned>(st.retries),
              static_cast<unsigned>(st.recoveries));
+
+    // Daqui em diante, só a task leitora usa o enlace.
+    app::start_reader_task(gateway_link, drdy, app::ReaderTaskConfig{});
 }
