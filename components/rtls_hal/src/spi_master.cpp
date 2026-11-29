@@ -69,6 +69,9 @@ Result<void> SpiMaster::init(const SpiConfig &config)
         ESP_LOGE(kTag, "spi_bus_initialize: %s", esp_err_to_name(err));
         return std::unexpected(Error::kInitFailed);
     }
+    // Sem o gateway, o MISO flutuaria e viraria lixo no meta-header; com
+    // pull-up ele lê 0xFF ("processando") e a falta do gateway vira timeout.
+    gpio_pullup_en(config.miso);
 
     // Modo 0, MSB primeiro, sem CS do driver (spics_io_num = -1).
     const spi_device_interface_config_t dev_cfg{
