@@ -13,11 +13,11 @@
 
 ```mermaid
 flowchart TB
-    main["main<br/>app_main: boot + init do HAL ✅"]:::ok
+    main["main<br/>boot · HAL · INFO do gateway 🧪"]:::bench
     subgraph COMP["components/"]
         hal["rtls_hal<br/>SPI mestre · DRDY · nRESET 🧪"]:::bench
         proto["rtls_proto<br/>constantes · codec com CRC ✅"]:::ok
-        link["rtls_link 📐 (H3)"]:::stub
+        link["rtls_link<br/>3 fases · recuperação 🧪"]:::bench
         reader["rtls_reader 📐 (H4)"]:::stub
         up["uplink 📐 (H5)"]:::stub
     end
@@ -35,7 +35,7 @@ flowchart TB
 
 | Caminho | O que tem | Situação |
 |---------|-----------|----------|
-| [`main/main.cpp`](../main/main.cpp) | `app_main`: log de boot com versões, chip e pinagem; inicializa o HAL | ✅ (H0, H1) |
+| [`main/main.cpp`](../main/main.cpp) | `app_main`: log de boot, HAL, `RTLS_INFO_GET` até o gateway responder, conferência da versão do protocolo | 🧪 (H3: falta o gateway real) |
 | [`components/rtls_hal/`](../components/rtls_hal) | `SpiMaster`, `Drdy`, `GatewayReset` e `error.hpp` | 🧪 (H1: testado na placa por *loopback* interno; falta o gateway) |
 | [`test/hal/`](../test/hal) | app Unity do HAL (TH1.1–TH1.7) com *loopback* pela matriz de GPIO | ✅ (H1) |
 | [`components/rtls_hal/include/rtls_hal/pins.hpp`](../components/rtls_hal/include/rtls_hal/pins.hpp) | pinagem com o gateway (SPI3, CS, DRDY, nRESET) | ✅ (H0) |
@@ -44,7 +44,9 @@ flowchart TB
 | [`test/proto/`](../test/proto) | app Unity com os testes do codec (TH2.x), roda no ESP32 | ✅ (H2) |
 | [`tools/console.py`](../tools/console.py) | console da bancada: reinicia (DTR + RTS) e captura; lê o resumo do Unity | ✅ |
 | [`tools/gen_proto_vectors.py`](../tools/gen_proto_vectors.py) | gera os vetores de página dos testes, independente do codec | ✅ |
-| `components/rtls_link`, `rtls_reader`, `uplink` | — | 📐 (H3–H5) |
+| [`components/rtls_link/include/rtls_link/link.hpp`](../components/rtls_link/include/rtls_link/link.hpp) | enlace: transação em três fases, polling com timeout, recuperação, novas tentativas, estatísticas | 🧪 (H3: testado contra o gateway simulado) |
+| [`test/link/`](../test/link) | app Unity do enlace (TH3.3–TH3.10) com o gateway simulado `fake_gateway.hpp` | ✅ (H3: 8 testes aprovados no ESP32) |
+| `components/rtls_reader`, `uplink` | — | 📐 (H4–H5) |
 
 `rtls_proto` é **puro** (só a biblioteca padrão): testado com os vetores do
 T6.0 do gateway e com páginas geradas em Python.
@@ -80,7 +82,7 @@ erro de transmissão sai como `kBadCrc`, e não como um cabeçalho incoerente.
 
 ```mermaid
 flowchart LR
-    link["rtls_link (H3)"]:::stub -- "transfer(tx, rx)" --> spi["SpiMaster<br/>CS manual · intervalo mínimo<br/>DMA · polling"]:::bench
+    link["rtls_link"]:::bench -- "transfer(tx, rx)" --> spi["SpiMaster<br/>CS manual · intervalo mínimo<br/>DMA · polling"]:::bench
     spi --> bus(["SPI3: SCLK 18 · MOSI 23 · MISO 19<br/>CS 5 (GPIO)"]):::ext
     gw[("gateway")]:::ext -- "DRDY ↑" --> isr["Drdy::isr()<br/>semáforo + contador"]:::bench --> reader["rtls_reader (H4)<br/>Drdy::wait()"]:::stub
     app["app (H6)"]:::stub -- "pulse()" --> rst["GatewayReset<br/>dreno aberto, 2 ms"]:::bench --> gw
@@ -103,19 +105,55 @@ flowchart LR
 | `spi_device_polling_transmit` | menor latência para transações curtas; a task leitora roda no núcleo 1 |
 | 2 µs entre o CS baixo e o 1º SCK; 1 µs entre o último SCK e o CS alto | folga sobre o SPIS do nRF52832 |
 | `portYIELD_FROM_ISR` cercado por `#pragma` | a macro do FreeRTOS é uma expressão-bloco (extensão GNU) e dispara `-Wpedantic` |
+| *pull-up* no MISO | sem o gateway, o host lê `0xFF 0xFF` ("processando") em vez de lixo, e a falta do gateway vira um timeout limpo |
+
+### 1.3 Enlace · `rtls_link` 🧪
+
+```mermaid
+flowchart LR
+    cmd["info() · tags_page(p)<br/>set_drdy(e)"]:::bench --> req["1 · request TLV"]:::bench --> poll{"2 · [SIZE][NUM]"}
+    poll -- "00 00 / FF FF" --> wait["espera 100 µs"]:::bench --> poll
+    poll -- "pronto, NUM = 1" --> rsp["3 · lê SIZE bytes"]:::bench --> parse["rtls_proto<br/>envelope · tipo · CRC"]:::ok
+    poll -- "timeout 10 ms<br/>ou inválido" --> fail{"vale repetir?"}
+    parse -- erro --> fail
+    fail -- "sim (até 2×)" --> rec["recover()<br/>3 × NOP de 1 B"]:::bench --> req
+    fail -- "não: recusa" --> err["erro para o chamador"]:::stub
+    classDef ok fill:#d4edda,stroke:#2e7d32,color:#111
+    classDef bench fill:#fff3cd,stroke:#b8860b,color:#111
+    classDef stub fill:#eceff1,stroke:#78909c,color:#111,stroke-dasharray:4 3
+```
+
+| Função | O que faz |
+|--------|-----------|
+| `Link<T>(transport, LinkConfig)` | template sobre o transporte: `SpiMaster` no firmware, `FakeGateway` nos testes |
+| `info()`, `tags_page(p)`, `set_drdy(e)` | um comando inteiro, com novas tentativas; a página devolvida precisa ser a pedida |
+| `recover()` | 3 transações de 1 byte `0xFF`: o gateway volta ao IDLE de qualquer passo |
+| `stats()` | comandos, falhas, novas tentativas, recuperações, timeouts, meta-header inválido, CRC, SPI, recusas, maior número de leituras do meta-header |
+| `error_name()` | texto curto do erro do enlace (`ErrorKind` + o erro do codec) |
+
+| Erro | Repete? | Por quê |
+|------|---------|---------|
+| SPI, timeout, meta-header inválido | sim | transmissão ou gateway fora de passo: a recuperação resolve |
+| envelope inválido, truncado, CRC, tipo, tamanho | sim | bit trocado no fio |
+| `kRejectedBusy` (status 3) | sim | o gateway pediu para tentar depois |
+| `kRejectedUnknown` / `kRejectedInvalid` (status 1 e 2) | não | repetir daria a mesma recusa |
 
 ---
 
 ## 2. Boot
 
 ```text
-I (xxx) main: RTLS host v0.2.0 (IDF v6.0)
+I (xxx) main: RTLS host v0.3.0 (IDF v6.0)
 I (xxx) main: chip ESP32 rev v1.0, 2 nucleos; protocolo SPI v1, 9 registros por pagina
 I (xxx) main: gateway: SCLK 18, MOSI 23, MISO 19, CS 5, DRDY 4, nRESET 25
 I (xxx) spi: SPI3 pronto: SCLK 18, MOSI 23, MISO 19, CS 5, 1000000 Hz, intervalo 100 us
 I (xxx) drdy: DRDY no GPIO 4 (borda de subida), nivel atual 0
-I (xxx) main: HAL pronto; a leitura do gateway entra no H3
+I (xxx) main: gateway 0x0001 v0.6.0: protocolo v1, 0 de 16 tags ativas, superquadro 100 ms, 9 registros por pagina
+I (xxx) main: enlace pronto (polling maximo 1, novas tentativas 0, recuperacoes 0); a leitura da tabela entra no H4
 ```
+
+Sem o gateway, o `app_main` repete a cada 5 s:
+`W (xxx) main: gateway nao responde: timeout do meta-header (3 tentativas; timeouts 3, CRC 0); de novo em 5 s`.
 
 ---
 
@@ -125,7 +163,7 @@ I (xxx) main: HAL pronto; a leitura do gateway entra no H3
 
 | Item | Valor | Onde | Impacto ao alterar |
 |------|-------|------|--------------------|
-| versão do firmware | 0.2.0 (H1) | [`version.txt`](../version.txt) | aparece no boot e (no H5) no tópico de status; suba a cada etapa que mudar comportamento |
+| versão do firmware | 0.3.0 (H3) | [`version.txt`](../version.txt) | aparece no boot e (no H5) no tópico de status; suba a cada etapa que mudar comportamento |
 
 ### 3.1.1 HAL
 
@@ -136,6 +174,15 @@ I (xxx) main: HAL pronto; a leitura do gateway entra no H3
 | `SpiMaster::kMaxTransfer` | 256 B | `spi_master.hpp` | maior transação (a resposta do gateway tem ≤ 255 B); define o tamanho dos buffers de DMA |
 | `kCsSetupUs` / `kCsHoldUs` | 2 / 1 µs | `spi_master.cpp` | folga do CS em volta do relógio |
 | `GatewayReset::kDefaultPulseMs` | 2 ms | `gateway_reset.hpp` | o nRF52832 pede ≥ 1 ms; o `vTaskDelay` soma 1 tick |
+
+### 3.1.2 Enlace
+
+| Parâmetro | Padrão | Onde | Impacto ao alterar |
+|-----------|--------|------|--------------------|
+| `LinkConfig::poll_timeout_us` | 10 ms | `link.hpp` | prazo do meta-header (docs/05 do gateway); menor desiste antes de um gateway lento, maior demora a detectar um gateway ausente |
+| `LinkConfig::poll_interval_us` | 100 µs | `link.hpp` | espera extra entre leituras do meta-header, além do intervalo mínimo do SPI; menor gasta mais transações |
+| `LinkConfig::retries` | 2 | `link.hpp` | novas tentativas depois da primeira, cada uma com recuperação; o pior caso de um comando é (1 + retries) × timeout |
+| `kInfoRetryMs` | 5 s | `main.cpp` | intervalo entre pedidos de `INFO` enquanto o gateway não responde |
 
 ### 3.2 `sdkconfig.defaults`
 

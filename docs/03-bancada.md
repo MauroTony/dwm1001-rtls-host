@@ -59,6 +59,7 @@ Consequências:
 | **gravar** | segure o **BOOT** enquanto aparece `Connecting...`; solte quando começar a gravar. Se cair com `Serial data stream stopped`, grave a 230400 bps (`idf.py -p COM14 -b 230400 flash`) |
 | **depois de gravar** | a placa fica no modo de download: abra o console sem reset e aperte **EN** (ou reconecte o USB) |
 | **ver o console** | `python tools/console.py -p COM14 --reset none` e aperte EN; com a placa já rodando, o `--reset both` costuma reiniciar sozinho |
+| **console cai** com `ClearCommError failed` | soluço do USB (visto uma vez em 29/11/2026, e a placa reiniciou junto); a COM14 volta sozinha: abra o console de novo |
 
 Com uma DevKitC original (circuito de auto-gravação completo), nada disso é
 necessário: o `idf.py flash monitor` resolve tudo.
@@ -183,3 +184,47 @@ sete fios até o header J10 da DWM1001-DEV. Referências: tabela 2 do
 | jumpers fêmea-fêmea, < 20 cm | os dois headers têm pinos machos; fio curto para os 8 MHz |
 
 O desenho é o arquivo [`img/ligacao-esp32-dwm1001.svg`](img/ligacao-esp32-dwm1001.svg).
+
+## 7. H3 — Enlace com o gateway
+
+Duas partes, como no H1: testes contra um **gateway simulado**, que não
+precisam de fios, e testes com o gateway real, ligado como na §6.
+
+```powershell
+cd test\link
+idf.py build
+idf.py -p COM14 flash          # segure BOOT em "Connecting..." (§2.1)
+cd ..\..
+python tools/console.py -p COM14 --reset none --until "Tests" -s 120   # e aperte EN
+```
+
+O simulado (`test/link/main/fake_gateway.hpp`) segue o transporte do
+gateway real: no IDLE o SPIS está armado só para receber (MISO `0xFF`, NOP
+sem resposta); enquanto processa, a transação é ignorada e o MISO sai `0x00`;
+META e DATA andam uma fase por transação.
+
+| ID | Caso (simulado) | Esperado |
+|----|-----------------|----------|
+| TH3.3 | `INFO` | 3 transações (request, 1 polling, resposta); campos certos |
+| TH3.4 | gateway processando por 5 leituras | sucesso; 6 leituras do meta-header, sem nova tentativa |
+| TH3.5 | gateway que nunca fica pronto | `kTimeout` depois de 3 tentativas (≥ 30 ms), 2 recuperações |
+| TH3.6 | request perdido (gateway sem buffers) | timeout, recuperação e sucesso na 2ª tentativa |
+| TH3.7 | bit trocado na página | `kBadCrc`, nova tentativa e a página certa |
+| TH3.8 | gateway fora de passo (parado no META com resposta velha) | a recuperação resolve; termina no IDLE |
+| TH3.9 | página fora da faixa (status 2) | `kRejectedInvalid` sem nova tentativa |
+| TH3.10 | `DRDY_CFG_SET`; recuperação no IDLE | ACK; os 3 NOPs não mudam o estado |
+
+**Resultado (29/11/2026, ESP32-D0WDQ6 rev v1.0):** `8 Tests 0 Failures`.
+No TH3.5, as 3 tentativas levaram 30,1 ms, o que bate com 3 × 10 ms de
+timeout mais as recuperações.
+
+**Boot do firmware v0.3.0 sem o gateway** (só o USB ligado): o aviso
+`gateway nao responde: timeout do meta-header` sai a cada 5,03 s; cada
+rodada de 3 tentativas leva cerca de 36 ms. A placa rodou mais de 85 s
+sem reiniciar, com o contador de timeouts subindo de 3 em 3.
+
+| ID | Caso (gateway real) | Esperado |
+|----|---------------------|----------|
+| TH3.1 | boot do firmware principal com o gateway ligado | linha `gateway 0x0001 v0.6.0: protocolo v1, ... 16 tags ...` |
+| TH3.2 | apertar EN no meio de uma leitura, deixando o gateway fora de passo | no boot seguinte, `enlace pronto` com `recuperacoes` > 0 e o `INFO` certo |
+

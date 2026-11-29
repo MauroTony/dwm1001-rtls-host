@@ -253,6 +253,12 @@ flowchart LR
 - **Aceite:** o host lê do gateway real a versão 0.6.0, o ID `0x0001` e a
   capacidade 16 (T6.1 do gateway); volta a funcionar depois de uma transação
   abortada (T6.2).
+- **Situação (29/11/2026):** `rtls_link` feito (template sobre o transporte)
+  e testado no ESP32 contra um gateway simulado com falhas injetadas
+  (TH3.3–TH3.10 aprovados,
+  [03 §7](03-bancada.md#7-h3--enlace-com-o-gateway)); o firmware v0.3.0 pede
+  o `INFO` no boot e, sem o gateway, avisa a cada 5 s sem travar (validado).
+  Falta o gateway real (TH3.1, TH3.2).
 
 ### H4 — Leitura da tabela · ~1 semana
 
@@ -306,6 +312,7 @@ flowchart LR
 | TH2.1–TH2.8 | H2 | Unity: CRC, requests, meta-header, INFO, páginas, erros (detalhe em [03 §4](03-bancada.md#4-h2--codec-do-protocolo)) | todos batem |
 | TH3.1 | H3 | `INFO` no gateway real | 0.6.0, `0x0001`, 16 |
 | TH3.2 | H3 | transação abortada + 3 × NOP | volta ao normal |
+| TH3.3–TH3.10 | H3 | gateway simulado: 3 fases, polling, timeout, request perdido, CRC, fora de passo, recusa, DRDY_CFG (detalhe em [03 §7](03-bancada.md#7-h3--enlace-com-o-gateway)) | todos passam |
 | TH4.1 | H4 | `SIM_TAGS=20` | 3 páginas, mesmo `snapshot` |
 | TH4.2 | H4 | 10 min a 10 Hz | zero erros de CRC |
 | TH5.1 | H5 | `mosquitto_sub` | 10 Hz por tag |
