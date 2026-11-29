@@ -228,3 +228,52 @@ sem reiniciar, com o contador de timeouts subindo de 3 em 3.
 | TH3.1 | boot do firmware principal com o gateway ligado | linha `gateway 0x0001 v0.6.0: protocolo v1, ... 16 tags ...` |
 | TH3.2 | apertar EN no meio de uma leitura, deixando o gateway fora de passo | no boot seguinte, `enlace pronto` com `recuperacoes` > 0 e o `INFO` certo |
 
+## 8. H4 — Leitura da tabela
+
+Também em duas partes. O gateway simulado ganhou uma tabela (`FakeTable`
+em [`test/common/fake_gateway.hpp`](../test/common/fake_gateway.hpp)):
+pagina de 9 em 9, calcula o CRC, sobe e desce o DRDY como o gateway real e
+publica snapshots novos no meio da leitura quando o teste pede.
+
+```powershell
+cd test\reader
+idf.py build
+idf.py -p COM14 flash          # segure BOOT em "Connecting..." (§2.1)
+cd ..\..
+python tools/console.py -p COM14 --reset none --until "Tests" -s 600   # só depois aperte EN
+```
+
+Os testes duram menos de 1 s: abra o console **antes** de apertar o EN. Se
+o EN vier antes de o console abrir a porta, nada aparece; abra de novo e
+aperte o EN outra vez.
+
+| ID | Caso (simulado) | Esperado |
+|----|-----------------|----------|
+| TH4.3 | 20 tags | 3 páginas, mesma sequência, tags `0x1F00..` em ordem; DRDY baixo no fim |
+| TH4.4 | tabela vazia | 1 página sem registros; DRDY baixo |
+| TH4.5 | snapshot novo depois da página 1 | 1 recomeço; tudo do snapshot novo (6 páginas lidas) |
+| TH4.6 | tabela encolhe de 20 para 5 tags depois da página 0 | a página 1 é recusada (status 2), sem nova tentativa; recomeço com 5 tags |
+| TH4.7 | snapshot muda em toda página | `kUnstable` depois de 1 + 3 recomeços |
+| TH4.8 | mesmo snapshot, com e sem `skip_unchanged`; sequência 255 → 0 | só a página 0 com `skip`; 3 páginas sem; a volta da sequência conta como novo |
+| TH4.9 | 20 tags num leitor de 16 | guarda 16, conta 1 estouro, lê as 3 páginas; DRDY baixo |
+| TH4.10 | CRC errado na página 1 | nova tentativa do enlace, sem recomeço |
+| TH4.11 | o enlace cai na página 1 e volta | `kLink` (timeout) com o DRDY ainda alto; a leitura seguinte pega tudo |
+| TH4.12 | `DRDY_CFG_SET` 0 e 1 | o sinal desce com o snapshot ainda não lido e volta |
+
+**Resultado (29/11/2026):** `10 Tests 0 Failures`. As 3 páginas de 20 tags
+saem do simulado em 0,54 ms, sem o tempo do SPI. O `test/link` foi regravado
+com o simulado novo e continua com `8 Tests 0 Failures`.
+
+Com o gateway real, ligado como na §6 e gravado com 20 tags simuladas
+(comando do T6.3, em `docs/08` do fw):
+
+```powershell
+west build -b decawave_dwm1001_dev apps/gateway -d build/gateway_sim -- "-DCONFIG_RTLS_GATEWAY_SIM_TAGS=20"
+```
+
+| ID | Caso (gateway real) | Esperado no log do host |
+|----|---------------------|-------------------------|
+| TH4.1 | primeiro snapshot | `20 tags em 3 paginas`, todas com a mesma `rodada` |
+| TH4.2 | 10 min a 10 Hz | em todos os resumos: `CRC 0`, `0 falhas`, `0 recomecos` (ou poucos) |
+| TH4.13 | DRDY (T6.5 do gateway) | `bordas` ≈ `snapshots` ≈ `leituras pelo DRDY`; `0 preso`; `pelo tempo` perto de 0 |
+

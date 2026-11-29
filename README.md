@@ -21,7 +21,7 @@ protocolo SPI é o do `docs/05-interface-spi-gateway.md` de lá (versão 1).
 | H1: HAL (SPI mestre, DRDY, nRESET) | feito e testado na placa sem fios (7 testes); falta o teste com o gateway |
 | H2: codec do protocolo (puro, testado) | feito: 8 testes Unity aprovados no ESP32 |
 | H3: enlace + `RTLS_INFO_GET` | feito; 8 testes aprovados no ESP32 contra um gateway simulado; falta o gateway real |
-| H4: leitura da tabela completa | a fazer |
+| H4: leitura da tabela completa | feito; 10 testes aprovados no ESP32 contra um gateway simulado; falta o gateway real |
 | H5: Wi-Fi + MQTT | a fazer |
 | H6: configuração e robustez | a fazer |
 | H7: integração e avaliação | a fazer |

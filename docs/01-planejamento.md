@@ -268,6 +268,12 @@ flowchart LR
 - **Aceite:** com o gateway em `CONFIG_RTLS_GATEWAY_SIM_TAGS=20`, 3 páginas
   (9 + 9 + 2) com o mesmo `snapshot` (T6.3); 10 min sem erro de CRC (T6.4);
   DRDY desce depois da última página (T6.5).
+- **Situação (29/11/2026):** `rtls_reader` feito (template sobre o enlace)
+  e a task leitora no `main` (v0.4.0), por DRDY com leitura de reserva a
+  cada 200 ms. Testado no ESP32 contra o gateway simulado, agora com uma
+  tabela (TH4.3–TH4.12 aprovados,
+  [03 §8](03-bancada.md#8-h4--leitura-da-tabela)). Falta o gateway real
+  (TH4.1, TH4.2, TH4.13).
 
 ### H5 — Wi-Fi + MQTT · ~1 semana
 
@@ -315,6 +321,8 @@ flowchart LR
 | TH3.3–TH3.10 | H3 | gateway simulado: 3 fases, polling, timeout, request perdido, CRC, fora de passo, recusa, DRDY_CFG (detalhe em [03 §7](03-bancada.md#7-h3--enlace-com-o-gateway)) | todos passam |
 | TH4.1 | H4 | `SIM_TAGS=20` | 3 páginas, mesmo `snapshot` |
 | TH4.2 | H4 | 10 min a 10 Hz | zero erros de CRC |
+| TH4.3–TH4.12 | H4 | gateway simulado com tabela: paginação, tabela vazia, snapshot novo ou menor no meio, instável, igual, estouro, CRC, enlace caindo, DRDY_CFG (detalhe em [03 §8](03-bancada.md#8-h4--leitura-da-tabela)) | todos passam |
+| TH4.13 | H4 | DRDY com o gateway real (T6.5) | sobe a cada snapshot, desce com a última página |
 | TH5.1 | H5 | `mosquitto_sub` | 10 Hz por tag |
 | TH5.2 | H5 | derruba broker e Wi-Fi | reconecta sozinho |
 | TH6.1 | H6 | troca de broker pelo console | sem recompilar |

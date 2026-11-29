@@ -13,16 +13,16 @@
 
 ```mermaid
 flowchart TB
-    main["main<br/>boot · HAL · INFO do gateway 🧪"]:::bench
+    main["main<br/>boot · HAL · INFO · task leitora 🧪"]:::bench
     subgraph COMP["components/"]
         hal["rtls_hal<br/>SPI mestre · DRDY · nRESET 🧪"]:::bench
         proto["rtls_proto<br/>constantes · codec com CRC ✅"]:::ok
         link["rtls_link<br/>3 fases · recuperação 🧪"]:::bench
-        reader["rtls_reader 📐 (H4)"]:::stub
+        reader["rtls_reader<br/>snapshot inteiro · recomeço 🧪"]:::bench
         up["uplink 📐 (H5)"]:::stub
     end
     idf["ESP-IDF v6.0<br/>FreeRTOS · drivers · Wi-Fi · MQTT"]:::ext
-    main --> hal & proto
+    main --> hal & proto & reader
     reader --> link --> hal
     reader & link --> proto
     reader --> up
@@ -35,7 +35,8 @@ flowchart TB
 
 | Caminho | O que tem | Situação |
 |---------|-----------|----------|
-| [`main/main.cpp`](../main/main.cpp) | `app_main`: log de boot, HAL, `RTLS_INFO_GET` até o gateway responder, conferência da versão do protocolo | 🧪 (H3: falta o gateway real) |
+| [`main/main.cpp`](../main/main.cpp) | `app_main`: log de boot, HAL, `RTLS_INFO_GET` até o gateway responder, conferência da versão do protocolo; entrega o enlace à task leitora | 🧪 (H3, H4: falta o gateway real) |
+| [`main/reader_task.cpp`](../main/reader_task.cpp) | task leitora: espera o DRDY (com reserva por tempo), lê o snapshot, resumo no log a cada 5 s | 🧪 (H4: falta o gateway real) |
 | [`components/rtls_hal/`](../components/rtls_hal) | `SpiMaster`, `Drdy`, `GatewayReset` e `error.hpp` | 🧪 (H1: testado na placa por *loopback* interno; falta o gateway) |
 | [`test/hal/`](../test/hal) | app Unity do HAL (TH1.1–TH1.7) com *loopback* pela matriz de GPIO | ✅ (H1) |
 | [`components/rtls_hal/include/rtls_hal/pins.hpp`](../components/rtls_hal/include/rtls_hal/pins.hpp) | pinagem com o gateway (SPI3, CS, DRDY, nRESET) | ✅ (H0) |
@@ -45,8 +46,11 @@ flowchart TB
 | [`tools/console.py`](../tools/console.py) | console da bancada: reinicia (DTR + RTS) e captura; lê o resumo do Unity | ✅ |
 | [`tools/gen_proto_vectors.py`](../tools/gen_proto_vectors.py) | gera os vetores de página dos testes, independente do codec | ✅ |
 | [`components/rtls_link/include/rtls_link/link.hpp`](../components/rtls_link/include/rtls_link/link.hpp) | enlace: transação em três fases, polling com timeout, recuperação, novas tentativas, estatísticas | 🧪 (H3: testado contra o gateway simulado) |
-| [`test/link/`](../test/link) | app Unity do enlace (TH3.3–TH3.10) com o gateway simulado `fake_gateway.hpp` | ✅ (H3: 8 testes aprovados no ESP32) |
-| `components/rtls_reader`, `uplink` | — | 📐 (H4–H5) |
+| [`test/link/`](../test/link) | app Unity do enlace (TH3.3–TH3.10) com o gateway simulado | ✅ (H3: 8 testes aprovados no ESP32) |
+| [`components/rtls_reader/include/rtls_reader/reader.hpp`](../components/rtls_reader/include/rtls_reader/reader.hpp) | leitor: todas as páginas de um snapshot, recomeço se ele mudar, snapshot igual pela página 0, estatísticas | 🧪 (H4: testado contra o gateway simulado) |
+| [`test/reader/`](../test/reader) | app Unity do leitor (TH4.3–TH4.12) com o gateway simulado e uma tabela | ✅ (H4: 10 testes aprovados no ESP32) |
+| [`test/common/fake_gateway.hpp`](../test/common/fake_gateway.hpp) | gateway simulado dos testes: transporte do SPIS, falhas injetáveis e `FakeTable` (paginação, CRC, DRDY, snapshots novos) | ✅ |
+| `components/uplink` | — | 📐 (H5) |
 
 `rtls_proto` é **puro** (só a biblioteca padrão): testado com os vetores do
 T6.0 do gateway e com páginas geradas em Python.
@@ -138,19 +142,66 @@ flowchart LR
 | `kRejectedBusy` (status 3) | sim | o gateway pediu para tentar depois |
 | `kRejectedUnknown` / `kRejectedInvalid` (status 1 e 2) | não | repetir daria a mesma recusa |
 
+### 1.4 Leitor · `rtls_reader` e task leitora 🧪
+
+```mermaid
+flowchart LR
+    wait{"DRDY alto?<br/>espera até 200 ms"} -- "sim" --> full["read()<br/>todas as páginas"]:::bench
+    wait -- "não: reserva" --> p0["read(skip)<br/>para na página 0 se igual"]:::bench
+    full & p0 --> res{"resultado"}
+    res -- "novo" --> out["log (H4)<br/>fila do uplink (H5)"]:::stub
+    res -- "igual" --> wait
+    res -- "falha" --> back["pausa de 100 ms"]:::bench --> wait
+    out --> wait
+    classDef bench fill:#fff3cd,stroke:#b8860b,color:#111
+    classDef stub fill:#eceff1,stroke:#78909c,color:#111,stroke-dasharray:4 3
+```
+
+| Função | O que faz |
+|--------|-----------|
+| `Reader<L, MaxTags>(link, ReaderConfig)` | template sobre a fonte de páginas: `Link<SpiMaster>` no firmware, `Link<FakeGateway>` nos testes |
+| `read(skip_unchanged)` | lê as páginas `0 .. n_pages − 1`; `true` = snapshot novo, `false` = o mesmo da leitura anterior |
+| `snapshot()` | o último snapshot novo: sequência, páginas, total de tags, registros, instante e duração da leitura |
+| `stats()` | leituras, snapshots, iguais, páginas, recomeços, falhas, estouros, duração da última e da maior leitura |
+| `start_reader_task()` (`main`) | configura o DRDY no gateway (`RTLS_DRDY_CFG_SET`) e cria a task no núcleo 1 |
+
+| Situação na leitura | O que o leitor faz |
+|---------------------|--------------------|
+| `snapshot` ou `n_pages` diferente do da página 0 | recomeça da página 0, até 3 vezes; depois desiste com `kUnstable` |
+| página > 0 recusada com status 2 | a tabela encolheu entre as páginas: recomeça |
+| mais tags que `MaxTags` (64) | guarda as 64 primeiras, conta o estouro e lê até a última página, que baixa o DRDY |
+| página 0 com a mesma sequência, DRDY baixo | para ali: o snapshot é o mesmo |
+| DRDY alto e snapshot igual | lê tudo assim mesmo (a última página baixa o DRDY) e conta "preso" na task |
+| falha do enlace | devolve o erro; o `snapshot()` anterior deixa de valer |
+
+A sequência do snapshot tem 8 bits e dá a volta a cada 256 snapshots (25,6 s
+a 10 Hz). O snapshot só seria tomado por igual se o host ficasse exatamente
+256 snapshots sem ler, e o seguinte já corrige.
+
 ---
 
 ## 2. Boot
 
 ```text
-I (xxx) main: RTLS host v0.3.0 (IDF v6.0)
+I (xxx) main: RTLS host v0.4.0 (IDF v6.0)
 I (xxx) main: chip ESP32 rev v1.0, 2 nucleos; protocolo SPI v1, 9 registros por pagina
 I (xxx) main: gateway: SCLK 18, MOSI 23, MISO 19, CS 5, DRDY 4, nRESET 25
 I (xxx) spi: SPI3 pronto: SCLK 18, MOSI 23, MISO 19, CS 5, 1000000 Hz, intervalo 100 us
 I (xxx) drdy: DRDY no GPIO 4 (borda de subida), nivel atual 0
 I (xxx) main: gateway 0x0001 v0.6.0: protocolo v1, 0 de 16 tags ativas, superquadro 100 ms, 9 registros por pagina
-I (xxx) main: enlace pronto (polling maximo 1, novas tentativas 0, recuperacoes 0); a leitura da tabela entra no H4
+I (xxx) main: enlace pronto (polling maximo 1, novas tentativas 0, recuperacoes 0)
+I (xxx) reader: leitura pelo DRDY, com reserva a cada 200 ms
+I (xxx) reader: snapshot 17: 20 tags em 3 paginas, lido em xxxx us
+I (xxx) reader:   tag 0x1f00: (1170, 0, 1000) mm, sigma (50, 50, 0), 4 distancias, flags 0x01, -80 dBm, rodada 17, idade 0 ms
+...
+I (xxx) reader: 5 s: 50 snapshots (10.0/s), 150 paginas, 0 recomecos, 0 iguais, 0 falhas; leitura xxxx us (max xxxx)
+I (xxx) reader:   enlace: CRC 0, timeouts 0, novas tentativas 0; DRDY: 50 bordas, 50 leituras pelo DRDY, 0 pelo tempo, 0 preso
 ```
+
+As linhas do `reader` acima são o esperado com o gateway em
+`SIM_TAGS=20` (§8 da bancada); ainda não foram vistas no gateway real. O
+primeiro snapshot sai com todas as tags; depois, a cada 5 s, um resumo da
+janela e as 3 primeiras tags do último snapshot.
 
 Sem o gateway, o `app_main` repete a cada 5 s:
 `W (xxx) main: gateway nao responde: timeout do meta-header (3 tentativas; timeouts 3, CRC 0); de novo em 5 s`.
@@ -163,7 +214,7 @@ Sem o gateway, o `app_main` repete a cada 5 s:
 
 | Item | Valor | Onde | Impacto ao alterar |
 |------|-------|------|--------------------|
-| versão do firmware | 0.3.0 (H3) | [`version.txt`](../version.txt) | aparece no boot e (no H5) no tópico de status; suba a cada etapa que mudar comportamento |
+| versão do firmware | 0.4.0 (H4) | [`version.txt`](../version.txt) | aparece no boot e (no H5) no tópico de status; suba a cada etapa que mudar comportamento |
 
 ### 3.1.1 HAL
 
@@ -183,6 +234,19 @@ Sem o gateway, o `app_main` repete a cada 5 s:
 | `LinkConfig::poll_interval_us` | 100 µs | `link.hpp` | espera extra entre leituras do meta-header, além do intervalo mínimo do SPI; menor gasta mais transações |
 | `LinkConfig::retries` | 2 | `link.hpp` | novas tentativas depois da primeira, cada uma com recuperação; o pior caso de um comando é (1 + retries) × timeout |
 | `kInfoRetryMs` | 5 s | `main.cpp` | intervalo entre pedidos de `INFO` enquanto o gateway não responde |
+
+### 3.1.3 Leitor e task leitora
+
+| Parâmetro | Padrão | Onde | Impacto ao alterar |
+|-----------|--------|------|--------------------|
+| `kDefaultMaxTags` | 64 | `reader.hpp` | o mesmo `CONFIG_RTLS_HOST_IF_MAX_RECORDS` do gateway; cada tag custa 26 B de RAM no snapshot |
+| `ReaderConfig::max_restarts` | 3 | `reader.hpp` | recomeços por leitura quando o snapshot muda no meio; com o gateway a 10 Hz e leituras de poucos ms, 1 já sobra |
+| `ReaderTaskConfig::use_drdy` | `true` | `reader_task.hpp` | `false` desliga o DRDY no gateway e lê só por polling |
+| `ReaderTaskConfig::drdy_fallback_ms` | 200 ms | `reader_task.hpp` | com DRDY, lê assim mesmo depois desse tempo sem borda (DRDY solto ou tabela parada); a página 0 basta se nada mudou |
+| `ReaderTaskConfig::poll_ms` | 50 ms | `reader_task.hpp` | período só por polling; abaixo de 100 ms para não perder snapshots de 10 Hz. Também é a pausa quando o DRDY fica preso em alto |
+| `ReaderTaskConfig::error_backoff_ms` | 100 ms | `reader_task.hpp` | pausa depois de uma leitura que falhou (cada falha já gasta até ~36 ms em novas tentativas) |
+| `ReaderTaskConfig::report_ms` | 5 s | `reader_task.hpp` | período do resumo no log |
+| task `rtls_reader` | núcleo 1, prioridade 10, pilha 4 KB | `reader_task.cpp` | o Wi-Fi do H5 fica no núcleo 0; o snapshot (1,7 KB) é global, fora da pilha |
 
 ### 3.2 `sdkconfig.defaults`
 
