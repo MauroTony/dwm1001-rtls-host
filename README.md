@@ -34,10 +34,12 @@ protocolo SPI é o do `docs/05-interface-spi-gateway.md` de lá (versão 1).
 
 ## Hardware
 
-ESP32-DevKitC V4 (ESP32-WROOM-32E) ligado ao header de 26 pinos da
-DWM1001-DEV que roda o firmware do gateway:
+ESP32-DevKitC V4 (ESP32-WROOM-32E) ligado ao header J10 (26 pinos, padrão
+Raspberry Pi) da DWM1001-DEV que roda o firmware do gateway:
 
-| Sinal | Header DWM1001-DEV | ESP32 |
+![Ligações entre a ESP32-DevKitC V4 e o J10 da DWM1001-DEV](docs/img/ligacao-esp32-dwm1001.svg)
+
+| Sinal | J10 da DWM1001-DEV | ESP32 |
 |-------|--------------------|-------|
 | SCK | 23 | GPIO18 |
 | MOSI | 19 | GPIO23 |
@@ -45,7 +47,10 @@ DWM1001-DEV que roda o firmware do gateway:
 | CSn | 24 | GPIO5 |
 | DRDY | 15 | GPIO4 |
 | nRESET | 12 | GPIO25 |
-| GND | 6 | GND |
+| GND | 9 | GND |
+
+Não ligue os pinos 2 e 4 (5 V): cada placa fica no próprio USB. Detalhes em
+[docs/03 §6](docs/03-bancada.md#6-ligação-com-o-gateway).
 
 ## Início rápido
 

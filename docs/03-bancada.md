@@ -155,3 +155,31 @@ TH1.3 e do TH1.7:
 | menor intervalo entre transações | 105 µs (configurado: 100 µs) |
 | pulso de CS para 16 B a 1 MHz | 162 µs: 128 µs de dados + ~34 µs do driver e das folgas do CS |
 | pulso do nRESET | 2,9 ms (pedido: 2 ms + 1 tick) |
+
+## 6. Ligação com o gateway
+
+Para o TH1.8–TH1.10 e daqui em diante (H3), o ESP32 fala com o gateway por
+sete fios até o header J10 da DWM1001-DEV. Referências: tabela 2 do
+*datasheet* da DWM1001-DEV e o J10 ("RPI Header") do esquemático dela.
+
+![Ligações entre a ESP32-DevKitC V4 e o J10 da DWM1001-DEV](img/ligacao-esp32-dwm1001.svg)
+
+| Sinal (net do esquemático) | ESP32 | J10 | Lado do J10 |
+|----------------------------|-------|-----|-------------|
+| `SPI1_CLK` (SCK) | IO18 | 23 | ímpares |
+| `SPI1_MOSI` | IO23 | 19 | ímpares |
+| `SPI1_MISO` | IO19 | 21 | ímpares |
+| `GPIO_RPI` (DRDY) | IO4 | 15 | ímpares |
+| GND | GND (J3, o do topo) | 9 | ímpares |
+| `CS_RPI` (CSn) | IO5 | 24 | pares |
+| `RESET` (nRESET) | IO25 (J2) | 12 | pares |
+
+| Cuidado | Por quê |
+|---------|---------|
+| ache o pino 1 do J10 pela marca da serigrafia (o pad quadrado) | a fileira do 1 é a dos ímpares; vale o número do pino, não a posição no desenho |
+| no ESP32, siga o nome na serigrafia (IO23 ou D23) | clones de 30 pinos têm outra ordem que a DevKitC V4 desenhada |
+| **não** ligue os pinos 2 e 4 do J10 | são o +5V0 (VRPI), a entrada de 5 V da DWM1001-DEV; cada placa fica no próprio USB |
+| o 3V3 do ESP32 não vai a lugar nenhum | os pinos 1 e 17 (+3V3) do J10 não são ligados na placa, nem o 7, 11, 13, 16, 18, 22 e 26 |
+| jumpers fêmea-fêmea, < 20 cm | os dois headers têm pinos machos; fio curto para os 8 MHz |
+
+O desenho é o arquivo [`img/ligacao-esp32-dwm1001.svg`](img/ligacao-esp32-dwm1001.svg).

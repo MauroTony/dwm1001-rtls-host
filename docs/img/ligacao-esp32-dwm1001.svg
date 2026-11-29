@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="480" viewBox="0 0 680 480" role="img">
+<title>Ligações entre a ESP32-DevKitC V4 e o header J10 da DWM1001-DEV</title>
+<desc>Sete fios: GND do ESP32 para o pino 9, IO23 para o 19 (SPI1_MOSI), IO19 para o 21 (SPI1_MISO), IO18 para o 23 (SPI1_CLK), IO4 para o 15 (GPIO_RPI, DRDY), IO5 para o 24 (CS_RPI) e IO25 para o 12 (RESET). Pinos marcados com X não são ligados na DWM1001-DEV; 2 e 4 são o +5V0 (VRPI). Referência: esquemático da DWM1001-DEV, J10 (RPI Header).</desc>
+<style>
+text { font-family: "Segoe UI", Arial, Helvetica, sans-serif; dominant-baseline: central; }
+.ts { font-size: 12px; fill: #5F5E5A; }
+.th { font-size: 14px; font-weight: 500; fill: #2C2C2A; }
+.tb { font-size: 12px; font-weight: 500; fill: #2C2C2A; }
+.board { fill: #F1EFE8; stroke: #5F5E5A; stroke-width: 0.5; }
+.module { fill: #EEEDFE; stroke: #534AB7; stroke-width: 0.5; }
+.mt { font-size: 14px; font-weight: 500; fill: #3C3489; }
+.ms { font-size: 12px; fill: #534AB7; }
+.hdr { fill: #FAEEDA; stroke: #854F0B; stroke-width: 0.5; }
+.ht { font-size: 12px; fill: #854F0B; }
+.htb { font-size: 12px; font-weight: 500; fill: #412402; }
+.part { fill: #FFFFFF; stroke: #888780; stroke-width: 0.5; }
+.pin { fill: none; stroke: #888780; stroke-width: 0.5; }
+.stub { stroke: #888780; stroke-width: 1; }
+.nc { stroke: #E24B4A; stroke-width: 1.2; stroke-linecap: round; fill: none; }
+.wire { fill: none; stroke-width: 2; stroke-linecap: round; }
+</style>
+<rect width="680" height="480" fill="#FFFFFF"/>
+
+<rect class="board" x="50" y="60" width="140" height="380" rx="8"/>
+<rect class="module" x="60" y="70" width="120" height="66" rx="4"/>
+<text class="mt" x="120" y="94" text-anchor="middle">WROOM-32</text>
+<text class="ms" x="120" y="114" text-anchor="middle">ESP32-D0WD</text>
+<g class="pin">
+<circle cx="62" cy="160" r="4"/><circle cx="62" cy="174" r="4"/><circle cx="62" cy="188" r="4"/><circle cx="62" cy="202" r="4"/><circle cx="62" cy="216" r="4"/><circle cx="62" cy="230" r="4"/><circle cx="62" cy="244" r="4"/><circle cx="62" cy="258" r="4"/><circle cx="62" cy="286" r="4"/><circle cx="62" cy="300" r="4"/><circle cx="62" cy="314" r="4"/><circle cx="62" cy="328" r="4"/><circle cx="62" cy="342" r="4"/><circle cx="62" cy="356" r="4"/><circle cx="62" cy="370" r="4"/><circle cx="62" cy="384" r="4"/><circle cx="62" cy="398" r="4"/><circle cx="62" cy="412" r="4"/>
+<circle cx="178" cy="188" r="4"/><circle cx="178" cy="202" r="4"/><circle cx="178" cy="216" r="4"/><circle cx="178" cy="230" r="4"/><circle cx="178" cy="244" r="4"/><circle cx="178" cy="300" r="4"/><circle cx="178" cy="314" r="4"/><circle cx="178" cy="342" r="4"/><circle cx="178" cy="356" r="4"/><circle cx="178" cy="370" r="4"/><circle cx="178" cy="384" r="4"/><circle cx="178" cy="398" r="4"/><circle cx="178" cy="412" r="4"/>
+</g>
+<circle cx="62" cy="272" r="4" fill="#D4537E"/>
+<circle cx="178" cy="160" r="4" fill="#888780"/><circle cx="178" cy="174" r="4" fill="#378ADD"/><circle cx="178" cy="258" r="4" fill="#1D9E75"/><circle cx="178" cy="272" r="4" fill="#BA7517"/><circle cx="178" cy="286" r="4" fill="#7F77DD"/><circle cx="178" cy="328" r="4" fill="#D85A30"/>
+<text class="ts" x="72" y="160">3V3</text><text class="ts" x="72" y="174">EN</text><text class="ts" x="72" y="188">VP</text><text class="ts" x="72" y="202">VN</text><text class="ts" x="72" y="216">IO34</text><text class="ts" x="72" y="230">IO35</text><text class="ts" x="72" y="244">IO32</text><text class="ts" x="72" y="258">IO33</text><text class="tb" x="72" y="272">IO25</text><text class="ts" x="72" y="286">IO26</text><text class="ts" x="72" y="300">IO27</text><text class="ts" x="72" y="314">IO14</text><text class="ts" x="72" y="328">IO12</text><text class="ts" x="72" y="342">GND</text><text class="ts" x="72" y="356">IO13</text><text class="ts" x="72" y="370">SD2</text><text class="ts" x="72" y="384">SD3</text><text class="ts" x="72" y="398">CMD</text><text class="ts" x="72" y="412">5V</text>
+<text class="tb" x="168" y="160" text-anchor="end">GND</text><text class="tb" x="168" y="174" text-anchor="end">IO23</text><text class="ts" x="168" y="188" text-anchor="end">IO22</text><text class="ts" x="168" y="202" text-anchor="end">TX</text><text class="ts" x="168" y="216" text-anchor="end">RX</text><text class="ts" x="168" y="230" text-anchor="end">IO21</text><text class="ts" x="168" y="244" text-anchor="end">GND</text><text class="tb" x="168" y="258" text-anchor="end">IO19</text><text class="tb" x="168" y="272" text-anchor="end">IO18</text><text class="tb" x="168" y="286" text-anchor="end">IO5</text><text class="ts" x="168" y="300" text-anchor="end">IO17</text><text class="ts" x="168" y="314" text-anchor="end">IO16</text><text class="tb" x="168" y="328" text-anchor="end">IO4</text><text class="ts" x="168" y="342" text-anchor="end">IO0</text><text class="ts" x="168" y="356" text-anchor="end">IO2</text><text class="ts" x="168" y="370" text-anchor="end">IO15</text><text class="ts" x="168" y="384" text-anchor="end">SD1</text><text class="ts" x="168" y="398" text-anchor="end">SD0</text><text class="ts" x="168" y="412" text-anchor="end">CLK</text>
+<rect class="part" x="56" y="422" width="30" height="16" rx="3"/><text class="ts" x="71" y="430" text-anchor="middle">EN</text>
+<rect class="part" x="100" y="426" width="40" height="22" rx="3"/><text class="ts" x="120" y="437" text-anchor="middle">USB</text>
+<rect class="part" x="148" y="422" width="38" height="16" rx="3"/><text class="ts" x="167" y="430" text-anchor="middle">BOOT</text>
+<text class="th" x="120" y="464" text-anchor="middle">ESP32-DevKitC V4</text>
+
+<text class="th" x="320" y="102">J10 · header RPi da DWM1001-DEV</text>
+<rect class="hdr" x="320" y="118" width="260" height="240" rx="2"/>
+<text class="ht" x="328" y="130">+3V3</text><text class="ht" x="328" y="148">GPIO02/SDA1</text><text class="ht" x="328" y="166">GPIO03/SCL1</text><text class="ht" x="328" y="184">GPIO04/GPIO_GCLK</text><text class="htb" x="328" y="202">GND</text><text class="ht" x="328" y="220">GPIO17/GPIO_GEN0</text><text class="ht" x="328" y="238">GPIO27/GPIO_GEN2</text><text class="htb" x="328" y="256">GPIO22/GPIO_GEN3</text><text class="ht" x="328" y="274">+3V3</text><text class="htb" x="328" y="292">GPIO10/SPI_MOSI</text><text class="htb" x="328" y="310">GPIO09/SPI_MISO</text><text class="htb" x="328" y="328">GPIO11/SPI_CLK</text><text class="ht" x="328" y="346">GND</text>
+<text class="ht" x="572" y="130" text-anchor="end">+5V0</text><text class="ht" x="572" y="148" text-anchor="end">+5V0</text><text class="ht" x="572" y="166" text-anchor="end">GND</text><text class="ht" x="572" y="184" text-anchor="end">TXD0/GPIO14</text><text class="ht" x="572" y="202" text-anchor="end">RXD0/GPIO15</text><text class="htb" x="572" y="220" text-anchor="end">GPIO_GEN1/GPIO18</text><text class="ht" x="572" y="238" text-anchor="end">GND</text><text class="ht" x="572" y="256" text-anchor="end">GPIO_GEN4/GPIO23</text><text class="ht" x="572" y="274" text-anchor="end">GPIO_GEN5/GPIO24</text><text class="ht" x="572" y="292" text-anchor="end">GND</text><text class="ht" x="572" y="310" text-anchor="end">GPIO_GEN6/GPIO25</text><text class="htb" x="572" y="328" text-anchor="end">SPI_CE0_N/GPIO08</text><text class="ht" x="572" y="346" text-anchor="end">SPI_CE1_N/GPIO07</text>
+<g class="stub">
+<line x1="300" y1="130" x2="320" y2="130"/><line x1="300" y1="148" x2="320" y2="148"/><line x1="300" y1="166" x2="320" y2="166"/><line x1="300" y1="184" x2="320" y2="184"/><line x1="300" y1="220" x2="320" y2="220"/><line x1="300" y1="238" x2="320" y2="238"/><line x1="300" y1="274" x2="320" y2="274"/><line x1="300" y1="346" x2="320" y2="346"/>
+<line x1="580" y1="130" x2="600" y2="130"/><line x1="580" y1="148" x2="600" y2="148"/><line x1="580" y1="166" x2="600" y2="166"/><line x1="580" y1="184" x2="600" y2="184"/><line x1="580" y1="202" x2="600" y2="202"/><line x1="580" y1="238" x2="600" y2="238"/><line x1="580" y1="256" x2="600" y2="256"/><line x1="580" y1="274" x2="600" y2="274"/><line x1="580" y1="292" x2="600" y2="292"/><line x1="580" y1="310" x2="600" y2="310"/><line x1="580" y1="346" x2="600" y2="346"/>
+<line x1="600" y1="130" x2="600" y2="148"/>
+</g>
+<circle cx="600" cy="139" r="2.5" fill="#888780"/>
+<text class="ts" x="606" y="139">VRPI</text>
+<path class="nc" d="M296 126 L304 134 M296 134 L304 126 M296 180 L304 188 M296 188 L304 180 M296 216 L304 224 M296 224 L304 216 M296 234 L304 242 M296 242 L304 234 M296 270 L304 278 M296 278 L304 270"/>
+<path class="nc" d="M596 252 L604 260 M596 260 L604 252 M596 270 L604 278 M596 278 L604 270 M596 306 L604 314 M596 314 L604 306 M596 342 L604 350 M596 350 L604 342"/>
+<text class="ts" x="310" y="123" text-anchor="middle">1</text><text class="ts" x="310" y="195" text-anchor="middle">9</text><text class="ts" x="310" y="249" text-anchor="middle">15</text><text class="ts" x="310" y="285" text-anchor="middle">19</text><text class="ts" x="310" y="303" text-anchor="middle">21</text><text class="ts" x="310" y="321" text-anchor="middle">23</text><text class="ts" x="310" y="339" text-anchor="middle">25</text>
+<text class="ts" x="590" y="123" text-anchor="middle">2</text><text class="ts" x="590" y="213" text-anchor="middle">12</text><text class="ts" x="590" y="321" text-anchor="middle">24</text>
+
+<line class="wire" x1="300" y1="202" x2="320" y2="202" stroke="#888780"/><line class="wire" x1="300" y1="256" x2="320" y2="256" stroke="#D85A30"/><line class="wire" x1="300" y1="292" x2="320" y2="292" stroke="#378ADD"/><line class="wire" x1="300" y1="310" x2="320" y2="310" stroke="#1D9E75"/><line class="wire" x1="300" y1="328" x2="320" y2="328" stroke="#BA7517"/>
+<line class="wire" x1="580" y1="220" x2="600" y2="220" stroke="#D4537E"/><line class="wire" x1="580" y1="328" x2="600" y2="328" stroke="#7F77DD"/>
+<path class="wire" d="M182 160 C250 160 240 202 300 202" stroke="#888780"/>
+<path class="wire" d="M182 174 C250 174 240 292 300 292" stroke="#378ADD"/>
+<path class="wire" d="M182 258 C250 258 240 310 300 310" stroke="#1D9E75"/>
+<path class="wire" d="M182 272 C250 272 240 328 300 328" stroke="#BA7517"/>
+<path class="wire" d="M182 328 C250 328 240 256 300 256" stroke="#D85A30"/>
+<path class="wire" d="M182 286 C240 286 250 380 300 380 L650 380 L650 328 L600 328" stroke="#7F77DD"/>
+<path class="wire" d="M58 272 L36 272 L36 48 L650 48 L650 220 L600 220" stroke="#D4537E"/>
+
+<line class="wire" x1="220" y1="414" x2="240" y2="414" stroke="#BA7517"/><text class="ts" x="246" y="414">SPI1_CLK</text>
+<line class="wire" x1="325" y1="414" x2="345" y2="414" stroke="#378ADD"/><text class="ts" x="351" y="414">SPI1_MOSI</text>
+<line class="wire" x1="430" y1="414" x2="450" y2="414" stroke="#1D9E75"/><text class="ts" x="456" y="414">SPI1_MISO</text>
+<line class="wire" x1="535" y1="414" x2="555" y2="414" stroke="#7F77DD"/><text class="ts" x="561" y="414">CS_RPI</text>
+<line class="wire" x1="220" y1="438" x2="240" y2="438" stroke="#D85A30"/><text class="ts" x="246" y="438">GPIO_RPI (DRDY)</text>
+<line class="wire" x1="345" y1="438" x2="365" y2="438" stroke="#D4537E"/><text class="ts" x="371" y="438">RESET</text>
+<line class="wire" x1="430" y1="438" x2="450" y2="438" stroke="#888780"/><text class="ts" x="456" y="438">GND</text>
+<path class="nc" d="M539 434 L547 442 M539 442 L547 434"/><text class="ts" x="561" y="438">NC na placa</text>
+</svg>

@@ -61,18 +61,24 @@ ESP32 clássico serve; a pinagem abaixo assume essa.
 
 ### 3.2 Ligação com a DWM1001-DEV
 
-O gateway expõe o SPI no header de 26 pinos (padrão Raspberry Pi) da
-DWM1001-DEV (*datasheet* da DWM1001-DEV, tabela 2).
+O gateway expõe o SPI no header J10 da DWM1001-DEV, de 26 pinos no padrão
+Raspberry Pi (*datasheet* da DWM1001-DEV, tabela 2, e esquemático, J10 "RPI
+Header"). O desenho das ligações está em
+[03 §6](03-bancada.md#6-ligação-com-o-gateway).
 
-| Sinal | Header DWM1001-DEV | nRF52832 | ESP32 | Observação |
-|-------|--------------------|----------|-------|------------|
-| SCK | 23 | P0.04 | GPIO18 (VSPI) | modo 0; começa em 1 MHz, meta 8 MHz |
-| MOSI | 19 | P0.06 | GPIO23 (VSPI) | |
-| MISO | 21 | P0.07 | GPIO19 (VSPI) | |
-| CSn | 24 | P0.03 | GPIO5 | por GPIO, não pelo driver: 1 transação = 1 pulso. O *pull-up* de boot do GPIO5 mantém o gateway desselecionado |
-| DRDY | 15 | P0.26 | GPIO4 | entrada com *pull-down*, interrupção na borda de subida |
-| nRESET | 12 | nRESET | GPIO25 | dreno aberto; pulso baixo ≥ 1 ms reinicia o gateway |
-| GND | 6, 9, 14, 20 ou 25 | — | GND | **obrigatório** |
+| Sinal (net do esquemático) | J10 | nRF52832 | ESP32 | Observação |
+|----------------------------|-----|----------|-------|------------|
+| SCK (`SPI1_CLK`) | 23 | P0.04 | GPIO18 (VSPI) | modo 0; começa em 1 MHz, meta 8 MHz |
+| MOSI (`SPI1_MOSI`) | 19 | P0.06 | GPIO23 (VSPI) | |
+| MISO (`SPI1_MISO`) | 21 | P0.07 | GPIO19 (VSPI) | |
+| CSn (`CS_RPI`) | 24 | P0.03 | GPIO5 | por GPIO, não pelo driver: 1 transação = 1 pulso. O *pull-up* de boot do GPIO5 mantém o gateway desselecionado |
+| DRDY (`GPIO_RPI`) | 15 | P0.26 | GPIO4 | entrada com *pull-down*, interrupção na borda de subida |
+| nRESET (`RESET`) | 12 | nRESET | GPIO25 | dreno aberto; pulso baixo ≥ 1 ms reinicia o gateway |
+| GND | 9 (ou 6, 14, 20, 25) | — | GND | **obrigatório**; o 9 fica do mesmo lado dos fios de SPI e DRDY |
+
+No J10, os pinos 1 e 17 (+3V3) e os pinos 7, 11, 13, 16, 18, 22 e 26 não são
+ligados na placa. Os pinos 2 e 4 são o +5V0 (VRPI), a entrada de 5 V da
+DWM1001-DEV.
 
 > [!WARNING]
 > Os dois lados são 3,3 V: não precisa de conversor de nível. Alimente cada
