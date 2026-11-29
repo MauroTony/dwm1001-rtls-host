@@ -1,8 +1,9 @@
 // Ponto de entrada do host do RTLS.
 //
 // H0: log de boot com versões (firmware, IDF, protocolo), chip e pinagem.
-// H1: inicializa o HAL (SPI mestre, DRDY, nRESET) sem falar com o gateway;
-// a leitura entra no H3.
+// H1: inicializa o HAL (SPI mestre, DRDY, nRESET).
+// H3: pede o RTLS_INFO_GET ao gateway até ele responder e confere a versão do
+// protocolo. A leitura da tabela entra no H4.
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wpedantic"
@@ -10,22 +11,29 @@
 #include "esp_chip_info.h"
 #include "esp_idf_version.h"
 #include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #pragma GCC diagnostic pop
 
 #include "rtls_hal/drdy.hpp"
 #include "rtls_hal/gateway_reset.hpp"
 #include "rtls_hal/pins.hpp"
 #include "rtls_hal/spi_master.hpp"
+#include "rtls_link/link.hpp"
 #include "rtls_proto/protocol.hpp"
 
 namespace {
 
 constexpr const char *kTag = "main";
 
+// Intervalo entre tentativas de falar com o gateway enquanto ele não responde.
+constexpr uint32_t kInfoRetryMs = 5000;
+
 // Globais: os buffers de DMA do SPI ficam na RAM interna.
 rtls::hal::SpiMaster spi;
 rtls::hal::Drdy drdy;
 rtls::hal::GatewayReset gateway_reset;
+rtls::link::Link<rtls::hal::SpiMaster> gateway_link(spi);
 
 void log_boot()
 {
@@ -65,12 +73,52 @@ bool init_hal()
     return ok;
 }
 
+// Pede o INFO até o gateway responder. Devolve a resposta.
+rtls::proto::GatewayInfo wait_gateway()
+{
+    for (;;) {
+        auto info = gateway_link.info();
+        if (info) {
+            return *info;
+        }
+        const auto &st = gateway_link.stats();
+        ESP_LOGW(kTag, "gateway nao responde: %s (%u tentativas; timeouts %u, CRC %u); de novo "
+                       "em %u s",
+                 rtls::link::error_name(info.error()),
+                 static_cast<unsigned>(gateway_link.config().retries + 1),
+                 static_cast<unsigned>(st.timeouts), static_cast<unsigned>(st.crc_errors),
+                 static_cast<unsigned>(kInfoRetryMs / 1000));
+        vTaskDelay(pdMS_TO_TICKS(kInfoRetryMs));
+    }
+}
+
 } // namespace
 
 extern "C" void app_main(void)
 {
     log_boot();
-    if (init_hal()) {
-        ESP_LOGI(kTag, "HAL pronto; a leitura do gateway entra no H3");
+    if (!init_hal()) {
+        return;
     }
+
+    const rtls::proto::GatewayInfo info = wait_gateway();
+    ESP_LOGI(kTag, "gateway 0x%04x v%u.%u.%u: protocolo v%u, %u de %u tags ativas, superquadro "
+                   "%u ms, %u registros por pagina",
+             info.gateway_id, info.fw_version[0], info.fw_version[1], info.fw_version[2],
+             info.proto_version, info.active_tags, info.capacity, info.superframe_ms,
+             info.records_per_page);
+    if (info.proto_version != rtls::proto::kProtoVersion ||
+        info.records_per_page != rtls::proto::kRecordsPerPage) {
+        ESP_LOGE(kTag, "protocolo incompativel: o host entende v%u com %u registros por pagina",
+                 static_cast<unsigned>(rtls::proto::kProtoVersion),
+                 static_cast<unsigned>(rtls::proto::kRecordsPerPage));
+        return;
+    }
+    // Novas tentativas e recuperações > 0 aqui mostram que o host tirou o
+    // gateway de um passo errado (TH3.2).
+    const auto &st = gateway_link.stats();
+    ESP_LOGI(kTag, "enlace pronto (polling maximo %u, novas tentativas %u, recuperacoes %u); a "
+                   "leitura da tabela entra no H4",
+             static_cast<unsigned>(st.max_polls), static_cast<unsigned>(st.retries),
+             static_cast<unsigned>(st.recoveries));
 }
